@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inventario de Ventas</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+  <header class="barra">
+    <div class="barra-contenido">
+      <a href="#/" class="logo">Inventario<span>Ventas</span></a>
+      <button id="btn-menu" class="btn-menu" aria-label="Abrir menu">&#9776;</button>
+      <nav id="menu" class="menu">
+        <a href="#/" data-ruta="inicio">Inicio</a>
+        <a href="#/productos" data-ruta="productos">Productos</a>
+        <a href="#/categorias" data-ruta="categorias">Categorías</a>
+        <a href="#/productos/nuevo" data-ruta="nuevo" class="destacado">+ Nuevo producto</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="contenido" class="contenedor"></main>
+
+  <div id="aviso" class="aviso oculto"></div>
+
+  <footer class="pie">Actividad de Conocimiento Aplicado - Desarrollo Web</footer>
+
+  <script src="js/api.js"></script>
+  <script src="js/vistas.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

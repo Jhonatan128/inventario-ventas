@@ -1,0 +1,325 @@
+// Cada funcion dibuja una vista dentro del elemento #contenido
+
+const contenido = document.getElementById("contenido");
+
+function dinero(valor) {
+  return "$ " + Number(valor).toLocaleString("es-CO");
+}
+
+// Evita que un texto escrito por el usuario se interprete como HTML
+function limpiar(texto) {
+  const div = document.createElement("div");
+  div.textContent = texto === null || texto === undefined ? "" : texto;
+  return div.innerHTML;
+}
+
+function etiquetaStock(stock) {
+  if (stock === 0) return '<span class="etiqueta agotado">Agotado</span>';
+  if (stock <= 5) return '<span class="etiqueta bajo">' + stock + " (bajo)</span>";
+  return '<span class="etiqueta">' + stock + "</span>";
+}
+
+function mostrarAviso(texto, esError) {
+  const aviso = document.getElementById("aviso");
+  aviso.textContent = texto;
+  aviso.className = "aviso" + (esError ? " error" : "");
+  setTimeout(() => aviso.classList.add("oculto"), 3000);
+}
+
+// ---------- 1. Inicio ----------
+async function vistaInicio() {
+  const datos = await api.resumen();
+
+  let filas = "";
+  datos.stock_bajo.forEach((p) => {
+    filas +=
+      "<tr><td>" + limpiar(p.nombre) + "</td><td>" + limpiar(p.categoria) +
+      "</td><td>" + etiquetaStock(p.stock) +
+      '</td><td class="derecha"><a href="#/productos/' + p.id + '">Ver</a></td></tr>';
+  });
+  if (filas === "") {
+    filas = '<tr><td colspan="4" class="vacio">No hay productos con poco stock</td></tr>';
+  }
+
+  contenido.innerHTML =
+    "<h1>Panel de inventario</h1>" +
+    '<div class="rejilla">' +
+    '<div class="dato"><div class="numero">' + datos.total_productos +
+    '</div><div class="texto">Productos registrados</div></div>' +
+    '<div class="dato"><div class="numero">' + datos.total_categorias +
+    '</div><div class="texto">Categorías</div></div>' +
+    '<div class="dato"><div class="numero">' + dinero(datos.valor_inventario) +
+    '</div><div class="texto">Valor total del inventario</div></div>' +
+    "</div>" +
+    '<div class="tarjeta"><h2>Productos con stock bajo (5 o menos)</h2>' +
+    '<div class="tabla-scroll"><table><thead><tr><th>Producto</th><th>Categoría</th>' +
+    "<th>Stock</th><th></th></tr></thead><tbody>" + filas + "</tbody></table></div></div>";
+}
+
+// ---------- 2. Listado de productos ----------
+async function vistaProductos() {
+  const categorias = await api.categorias();
+
+  let opciones = '<option value="">Todas las categorías</option>';
+  categorias.forEach((c) => {
+    opciones += '<option value="' + c.id + '">' + limpiar(c.nombre) + "</option>";
+  });
+
+  contenido.innerHTML =
+    '<div class="encabezado"><h1>Productos</h1>' +
+    '<a class="boton" href="#/productos/nuevo">+ Nuevo producto</a></div>' +
+    '<div class="tarjeta"><div class="filtros">' +
+    '<input id="buscar" type="text" placeholder="Buscar por nombre o SKU">' +
+    '<select id="filtro-categoria">' + opciones + "</select></div>" +
+    '<div id="tabla" class="tabla-scroll"></div></div>';
+
+  async function cargar() {
+    const texto = document.getElementById("buscar").value;
+    const categoria = document.getElementById("filtro-categoria").value;
+    const productos = await api.productos(texto, categoria);
+
+    if (productos.length === 0) {
+      document.getElementById("tabla").innerHTML =
+        '<div class="vacio">No se encontraron productos</div>';
+      return;
+    }
+
+    let filas = "";
+    productos.forEach((p) => {
+      filas +=
+        "<tr><td>" + limpiar(p.sku) + "</td><td>" + limpiar(p.nombre) + "</td><td>" +
+        limpiar(p.categoria) + '</td><td class="derecha">' + dinero(p.precio) +
+        "</td><td>" + etiquetaStock(p.stock) + '</td><td class="acciones">' +
+        '<a class="boton pequeno" href="#/productos/' + p.id + '">Ver</a> ' +
+        '<a class="boton pequeno gris" href="#/productos/' + p.id + '/editar">Editar</a> ' +
+        '<button class="boton pequeno rojo" data-borrar="' + p.id + '">Eliminar</button>' +
+        "</td></tr>";
+    });
+
+    document.getElementById("tabla").innerHTML =
+      "<table><thead><tr><th>SKU</th><th>Nombre</th><th>Categoría</th>" +
+      '<th class="derecha">Precio</th><th>Stock</th><th></th></tr></thead><tbody>' +
+      filas + "</tbody></table>";
+
+    document.querySelectorAll("[data-borrar]").forEach((boton) => {
+      boton.addEventListener("click", async () => {
+        if (!confirm("¿Seguro que desea eliminar este producto?")) return;
+        try {
+          await api.borrarProducto(boton.dataset.borrar);
+          mostrarAviso("Producto eliminado");
+          cargar();
+        } catch (e) {
+          mostrarAviso(e.message, true);
+        }
+      });
+    });
+  }
+
+  document.getElementById("buscar").addEventListener("input", cargar);
+  document.getElementById("filtro-categoria").addEventListener("change", cargar);
+  cargar();
+}
+
+// ---------- 3. Formulario de crear / editar ----------
+async function vistaFormulario(id) {
+  const categorias = await api.categorias();
+  let producto = { nombre: "", sku: "", precio: "", stock: 0, descripcion: "", categoria_id: "" };
+  if (id) producto = await api.producto(id);
+
+  let opciones = '<option value="">Seleccione una categoría</option>';
+  categorias.forEach((c) => {
+    const marcada = c.id === producto.categoria_id ? " selected" : "";
+    opciones += '<option value="' + c.id + '"' + marcada + ">" + limpiar(c.nombre) + "</option>";
+  });
+
+  contenido.innerHTML =
+    "<h1>" + (id ? "Editar producto" : "Nuevo producto") + "</h1>" +
+    '<form id="formulario" class="tarjeta" novalidate>' +
+    '<div class="fila-doble">' +
+    '<div class="campo" id="c-nombre"><label for="nombre">Nombre</label>' +
+    '<input id="nombre" type="text" value="' + limpiar(producto.nombre) + '"></div>' +
+    '<div class="campo" id="c-sku"><label for="sku">SKU (código)</label>' +
+    '<input id="sku" type="text" value="' + limpiar(producto.sku) + '"></div></div>' +
+    '<div class="fila-doble">' +
+    '<div class="campo" id="c-precio"><label for="precio">Precio</label>' +
+    '<input id="precio" type="number" min="0" step="any" value="' + producto.precio + '"></div>' +
+    '<div class="campo" id="c-stock"><label for="stock">Stock</label>' +
+    '<input id="stock" type="number" min="0" step="1" value="' + producto.stock + '"></div></div>' +
+    '<div class="campo" id="c-categoria"><label for="categoria">Categoría</label>' +
+    '<select id="categoria">' + opciones + "</select></div>" +
+    '<div class="campo"><label for="descripcion">Descripción</label>' +
+    '<textarea id="descripcion" rows="3">' + limpiar(producto.descripcion) + "</textarea></div>" +
+    '<button class="boton" type="submit">Guardar</button> ' +
+    '<a class="boton gris" href="#/productos">Cancelar</a></form>';
+
+  function marcarError(campo, texto) {
+    const caja = document.getElementById("c-" + campo);
+    caja.classList.add("con-error");
+    const p = document.createElement("div");
+    p.className = "mensaje-error";
+    p.textContent = texto;
+    caja.appendChild(p);
+  }
+
+  document.getElementById("formulario").addEventListener("submit", async (evento) => {
+    evento.preventDefault();
+    document.querySelectorAll(".mensaje-error").forEach((e) => e.remove());
+    document.querySelectorAll(".con-error").forEach((e) => e.classList.remove("con-error"));
+
+    const nombre = document.getElementById("nombre").value.trim();
+    const sku = document.getElementById("sku").value.trim();
+    const precio = document.getElementById("precio").value;
+    const stock = document.getElementById("stock").value;
+    const categoria = document.getElementById("categoria").value;
+
+    // Validacion en el navegador antes de enviar
+    let hayError = false;
+    if (nombre === "") { marcarError("nombre", "Escriba el nombre"); hayError = true; }
+    if (sku === "") { marcarError("sku", "Escriba el SKU"); hayError = true; }
+    if (precio === "" || Number(precio) < 0) {
+      marcarError("precio", "Escriba un precio válido"); hayError = true;
+    }
+    if (stock === "" || Number(stock) < 0 || !Number.isInteger(Number(stock))) {
+      marcarError("stock", "El stock debe ser un entero positivo"); hayError = true;
+    }
+    if (categoria === "") { marcarError("categoria", "Elija una categoría"); hayError = true; }
+    if (hayError) return;
+
+    const datos = {
+      nombre: nombre,
+      sku: sku,
+      precio: Number(precio),
+      stock: Number(stock),
+      descripcion: document.getElementById("descripcion").value,
+      categoria_id: Number(categoria),
+    };
+
+    try {
+      if (id) {
+        await api.editarProducto(id, datos);
+        mostrarAviso("Producto actualizado");
+      } else {
+        await api.crearProducto(datos);
+        mostrarAviso("Producto creado");
+      }
+      location.hash = "#/productos";
+    } catch (e) {
+      mostrarAviso(e.message, true);
+      if (e.message.includes("SKU")) marcarError("sku", e.message);
+    }
+  });
+}
+
+// ---------- 4. Detalle de un producto ----------
+async function vistaDetalle(id) {
+  const p = await api.producto(id);
+
+  contenido.innerHTML =
+    '<div class="encabezado"><h1>' + limpiar(p.nombre) + "</h1><div>" +
+    '<a class="boton gris" href="#/productos">Volver</a> ' +
+    '<a class="boton" href="#/productos/' + p.id + '/editar">Editar</a></div></div>' +
+    '<div class="detalle"><div class="tarjeta lista-datos"><h2>Información</h2>' +
+    "<div><span>SKU</span>" + limpiar(p.sku) + "</div>" +
+    "<div><span>Categoría</span>" + limpiar(p.categoria) + "</div>" +
+    "<div><span>Precio</span>" + dinero(p.precio) + "</div>" +
+    "<div><span>Stock</span>" + etiquetaStock(p.stock) + "</div>" +
+    "<div><span>Registrado</span>" + limpiar(p.creado) + "</div>" +
+    "<div><span>Descripción</span>" + limpiar(p.descripcion) + "</div></div>" +
+    '<div class="tarjeta"><h2>Registrar venta</h2>' +
+    "<p>Al vender, el stock disponible se descuenta.</p>" +
+    '<div class="venta"><input id="cantidad" type="number" min="1" value="1">' +
+    '<button id="btn-vender" class="boton verde">Vender</button></div></div></div>';
+
+  document.getElementById("btn-vender").addEventListener("click", async () => {
+    const cantidad = Number(document.getElementById("cantidad").value);
+    try {
+      await api.vender(id, cantidad);
+      mostrarAviso("Venta registrada");
+      vistaDetalle(id);
+    } catch (e) {
+      mostrarAviso(e.message, true);
+    }
+  });
+}
+
+// ---------- 5. Categorias ----------
+async function vistaCategorias() {
+  const categorias = await api.categorias();
+
+  let filas = "";
+  categorias.forEach((c) => {
+    filas +=
+      "<tr><td>" + limpiar(c.nombre) + "</td><td>" + limpiar(c.descripcion) +
+      "</td><td>" + c.total_productos + '</td><td class="acciones">' +
+      '<button class="boton pequeno gris" data-editar="' + c.id + '">Editar</button> ' +
+      '<button class="boton pequeno rojo" data-borrar="' + c.id + '">Eliminar</button></td></tr>';
+  });
+
+  contenido.innerHTML =
+    "<h1>Categorías</h1>" +
+    '<div class="tarjeta"><h2 id="titulo-form">Nueva categoría</h2>' +
+    '<form id="form-cat" novalidate><div class="fila-doble">' +
+    '<div class="campo" id="c-nombre"><label for="nombre">Nombre</label>' +
+    '<input id="nombre" type="text"></div>' +
+    '<div class="campo"><label for="descripcion">Descripción</label>' +
+    '<input id="descripcion" type="text"></div></div>' +
+    '<button class="boton" type="submit">Guardar</button> ' +
+    '<button id="cancelar" class="boton gris oculto" type="button">Cancelar edición</button>' +
+    "</form></div>" +
+    '<div class="tarjeta"><div class="tabla-scroll"><table><thead><tr><th>Nombre</th>' +
+    "<th>Descripción</th><th>Productos</th><th></th></tr></thead><tbody>" +
+    filas + "</tbody></table></div></div>";
+
+  let editando = null;
+
+  document.querySelectorAll("[data-editar]").forEach((boton) => {
+    boton.addEventListener("click", () => {
+      const c = categorias.find((x) => x.id === Number(boton.dataset.editar));
+      editando = c.id;
+      document.getElementById("nombre").value = c.nombre;
+      document.getElementById("descripcion").value = c.descripcion;
+      document.getElementById("titulo-form").textContent = "Editar categoría";
+      document.getElementById("cancelar").classList.remove("oculto");
+      window.scrollTo(0, 0);
+    });
+  });
+
+  document.getElementById("cancelar").addEventListener("click", vistaCategorias);
+
+  document.querySelectorAll("[data-borrar]").forEach((boton) => {
+    boton.addEventListener("click", async () => {
+      if (!confirm("¿Seguro que desea eliminar esta categoría?")) return;
+      try {
+        await api.borrarCategoria(boton.dataset.borrar);
+        mostrarAviso("Categoría eliminada");
+        vistaCategorias();
+      } catch (e) {
+        mostrarAviso(e.message, true);
+      }
+    });
+  });
+
+  document.getElementById("form-cat").addEventListener("submit", async (evento) => {
+    evento.preventDefault();
+    const nombre = document.getElementById("nombre").value.trim();
+    const caja = document.getElementById("c-nombre");
+    caja.classList.remove("con-error");
+    caja.querySelectorAll(".mensaje-error").forEach((e) => e.remove());
+
+    if (nombre === "") {
+      caja.classList.add("con-error");
+      caja.insertAdjacentHTML("beforeend", '<div class="mensaje-error">Escriba el nombre</div>');
+      return;
+    }
+
+    const datos = { nombre: nombre, descripcion: document.getElementById("descripcion").value };
+    try {
+      if (editando) await api.editarCategoria(editando, datos);
+      else await api.crearCategoria(datos);
+      mostrarAviso("Categoría guardada");
+      vistaCategorias();
+    } catch (e) {
+      mostrarAviso(e.message, true);
+    }
+  });
+}
