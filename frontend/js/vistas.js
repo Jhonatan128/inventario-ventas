@@ -27,6 +27,17 @@ function mostrarAviso(texto, esError) {
 }
 
 // ---------- 1. Inicio ----------
+function tarjetaDato(numero, texto, color) {
+  return (
+    '<div class="col-12 col-md-4">' +
+    '<div class="card shadow-sm border-0 border-start border-4 border-' + color + ' h-100">' +
+    '<div class="card-body">' +
+    '<div class="fs-3 fw-bold">' + numero + "</div>" +
+    '<div class="text-muted">' + texto + "</div>" +
+    "</div></div></div>"
+  );
+}
+
 async function vistaInicio() {
   const datos = await api.resumen();
 
@@ -35,25 +46,27 @@ async function vistaInicio() {
     filas +=
       "<tr><td>" + limpiar(p.nombre) + "</td><td>" + limpiar(p.categoria) +
       "</td><td>" + etiquetaStock(p.stock) +
-      '</td><td class="derecha"><a href="#/productos/' + p.id + '">Ver</a></td></tr>';
+      '</td><td class="text-end"><a class="btn btn-outline-primary btn-sm" href="#/productos/' +
+      p.id + '">Ver</a></td></tr>';
   });
   if (filas === "") {
-    filas = '<tr><td colspan="4" class="vacio">No hay productos con poco stock</td></tr>';
+    filas =
+      '<tr><td colspan="4" class="text-center text-muted py-4">No hay productos con poco stock</td></tr>';
   }
 
   contenido.innerHTML =
-    "<h1>Panel de inventario</h1>" +
-    '<div class="rejilla">' +
-    '<div class="dato"><div class="numero">' + datos.total_productos +
-    '</div><div class="texto">Productos registrados</div></div>' +
-    '<div class="dato"><div class="numero">' + datos.total_categorias +
-    '</div><div class="texto">Categorías</div></div>' +
-    '<div class="dato"><div class="numero">' + dinero(datos.valor_inventario) +
-    '</div><div class="texto">Valor total del inventario</div></div>' +
+    '<h1 class="h3 mb-4">Panel de inventario</h1>' +
+    '<div class="row g-3 mb-4">' +
+    tarjetaDato(datos.total_productos, "Productos registrados", "primary") +
+    tarjetaDato(datos.total_categorias, "Categorías", "success") +
+    tarjetaDato(dinero(datos.valor_inventario), "Valor total del inventario", "warning") +
     "</div>" +
-    '<div class="tarjeta"><h2>Productos con stock bajo (5 o menos)</h2>' +
-    '<div class="tabla-scroll"><table><thead><tr><th>Producto</th><th>Categoría</th>' +
-    "<th>Stock</th><th></th></tr></thead><tbody>" + filas + "</tbody></table></div></div>";
+    '<div class="card shadow-sm">' +
+    '<div class="card-header bg-white fw-semibold">Productos con stock bajo (5 o menos)</div>' +
+    '<div class="table-responsive">' +
+    '<table class="table table-hover align-middle mb-0">' +
+    '<thead class="table-light"><tr><th>Producto</th><th>Categoría</th><th>Stock</th><th></th></tr></thead>' +
+    "<tbody>" + filas + "</tbody></table></div></div>";
 }
 
 // ---------- 2. Listado de productos ----------
