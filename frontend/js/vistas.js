@@ -14,9 +14,9 @@ function limpiar(texto) {
 }
 
 function etiquetaStock(stock) {
-  if (stock === 0) return '<span class="etiqueta agotado">Agotado</span>';
-  if (stock <= 5) return '<span class="etiqueta bajo">' + stock + " (bajo)</span>";
-  return '<span class="etiqueta">' + stock + "</span>";
+  if (stock === 0) return '<span class="badge text-bg-danger">Agotado</span>';
+  if (stock <= 5) return '<span class="badge text-bg-warning">' + stock + " (bajo)</span>";
+  return '<span class="badge text-bg-success">' + stock + "</span>";
 }
 
 function mostrarAviso(texto, esError) {
@@ -79,40 +79,55 @@ async function vistaProductos() {
   });
 
   contenido.innerHTML =
-    '<div class="encabezado"><h1>Productos</h1>' +
-    '<a class="boton" href="#/productos/nuevo">+ Nuevo producto</a></div>' +
-    '<div class="tarjeta"><div class="filtros">' +
-    '<input id="buscar" type="text" placeholder="Buscar por nombre o SKU">' +
-    '<select id="filtro-categoria">' + opciones + "</select></div>" +
-    '<div id="tabla" class="tabla-scroll"></div></div>';
+    '<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">' +
+    '<h1 class="h3 mb-0">Productos</h1>' +
+    '<a class="btn btn-primary" href="#/productos/nuevo">+ Nuevo producto</a></div>' +
+    '<div class="card shadow-sm"><div class="card-body">' +
+    '<div class="row g-2 mb-3">' +
+    '<div class="col-12 col-md-8">' +
+    '<input id="buscar" type="text" class="form-control" placeholder="Buscar por nombre o SKU"></div>' +
+    '<div class="col-12 col-md-4">' +
+    '<select id="filtro-categoria" class="form-select">' + opciones + "</select></div>" +
+    "</div>" +
+    '<div id="tabla" class="table-responsive"></div>' +
+    "</div></div>";
 
   async function cargar() {
     const texto = document.getElementById("buscar").value;
     const categoria = document.getElementById("filtro-categoria").value;
     const productos = await api.productos(texto, categoria);
+    const tabla = document.getElementById("tabla");
 
     if (productos.length === 0) {
-      document.getElementById("tabla").innerHTML =
-        '<div class="vacio">No se encontraron productos</div>';
+      tabla.innerHTML = '<div class="text-center text-muted py-4">No se encontraron productos</div>';
       return;
     }
 
     let filas = "";
     productos.forEach((p) => {
       filas +=
-        "<tr><td>" + limpiar(p.sku) + "</td><td>" + limpiar(p.nombre) + "</td><td>" +
-        limpiar(p.categoria) + '</td><td class="derecha">' + dinero(p.precio) +
-        "</td><td>" + etiquetaStock(p.stock) + '</td><td class="acciones">' +
-        '<a class="boton pequeno" href="#/productos/' + p.id + '">Ver</a> ' +
-        '<a class="boton pequeno gris" href="#/productos/' + p.id + '/editar">Editar</a> ' +
-        '<button class="boton pequeno rojo" data-borrar="' + p.id + '">Eliminar</button>' +
-        "</td></tr>";
+        "<tr>" +
+        '<td class="d-none d-md-table-cell">' + limpiar(p.sku) + "</td>" +
+        "<td>" + limpiar(p.nombre) +
+        '<div class="small text-muted d-md-none">' + limpiar(p.sku) + " · " + limpiar(p.categoria) + "</div></td>" +
+        '<td class="d-none d-md-table-cell">' + limpiar(p.categoria) + "</td>" +
+        '<td class="text-end text-nowrap">' + dinero(p.precio) + "</td>" +
+        "<td>" + etiquetaStock(p.stock) + "</td>" +
+        '<td class="text-end text-nowrap">' +
+        '<div class="d-flex flex-column flex-md-row gap-1 justify-content-end">' +
+        '<a class="btn btn-sm btn-outline-primary" href="#/productos/' + p.id + '">Ver</a>' +
+        '<a class="btn btn-sm btn-outline-secondary" href="#/productos/' + p.id + '/editar">Editar</a>' +
+        '<button class="btn btn-sm btn-outline-danger" data-borrar="' + p.id + '">Eliminar</button>' +
+        "</div></td></tr>";
     });
 
-    document.getElementById("tabla").innerHTML =
-      "<table><thead><tr><th>SKU</th><th>Nombre</th><th>Categoría</th>" +
-      '<th class="derecha">Precio</th><th>Stock</th><th></th></tr></thead><tbody>' +
-      filas + "</tbody></table>";
+    tabla.innerHTML =
+      '<table class="table table-hover align-middle mb-0">' +
+      '<thead class="table-light"><tr>' +
+      '<th class="d-none d-md-table-cell">SKU</th><th>Nombre</th>' +
+      '<th class="d-none d-md-table-cell">Categoría</th>' +
+      '<th class="text-end">Precio</th><th>Stock</th><th></th>' +
+      "</tr></thead><tbody>" + filas + "</tbody></table>";
 
     document.querySelectorAll("[data-borrar]").forEach((boton) => {
       boton.addEventListener("click", async () => {
