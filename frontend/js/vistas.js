@@ -161,38 +161,47 @@ async function vistaFormulario(id) {
   });
 
   contenido.innerHTML =
-    "<h1>" + (id ? "Editar producto" : "Nuevo producto") + "</h1>" +
-    '<form id="formulario" class="tarjeta" novalidate>' +
-    '<div class="fila-doble">' +
-    '<div class="campo" id="c-nombre"><label for="nombre">Nombre</label>' +
-    '<input id="nombre" type="text" value="' + limpiar(producto.nombre) + '"></div>' +
-    '<div class="campo" id="c-sku"><label for="sku">SKU (código)</label>' +
-    '<input id="sku" type="text" value="' + limpiar(producto.sku) + '"></div></div>' +
-    '<div class="fila-doble">' +
-    '<div class="campo" id="c-precio"><label for="precio">Precio</label>' +
-    '<input id="precio" type="number" min="0" step="any" value="' + producto.precio + '"></div>' +
-    '<div class="campo" id="c-stock"><label for="stock">Stock</label>' +
-    '<input id="stock" type="number" min="0" step="1" value="' + producto.stock + '"></div></div>' +
-    '<div class="campo" id="c-categoria"><label for="categoria">Categoría</label>' +
-    '<select id="categoria">' + opciones + "</select></div>" +
-    '<div class="campo"><label for="descripcion">Descripción</label>' +
-    '<textarea id="descripcion" rows="3">' + limpiar(producto.descripcion) + "</textarea></div>" +
-    '<button class="boton" type="submit">Guardar</button> ' +
-    '<a class="boton gris" href="#/productos">Cancelar</a></form>';
+    '<h1 class="h3 mb-3">' + (id ? "Editar producto" : "Nuevo producto") + "</h1>" +
+    '<form id="formulario" class="card shadow-sm" novalidate><div class="card-body">' +
+    '<div class="row g-3">' +
+    '<div class="col-12 col-md-6" id="c-nombre">' +
+    '<label for="nombre" class="form-label fw-semibold">Nombre</label>' +
+    '<input id="nombre" type="text" class="form-control" value="' + limpiar(producto.nombre) + '"></div>' +
+    '<div class="col-12 col-md-6" id="c-sku">' +
+    '<label for="sku" class="form-label fw-semibold">SKU (código)</label>' +
+    '<input id="sku" type="text" class="form-control" value="' + limpiar(producto.sku) + '"></div>' +
+    '<div class="col-6" id="c-precio">' +
+    '<label for="precio" class="form-label fw-semibold">Precio</label>' +
+    '<div class="input-group"><span class="input-group-text">$</span>' +
+    '<input id="precio" type="number" min="0" step="any" class="form-control" value="' + producto.precio + '"></div></div>' +
+    '<div class="col-6" id="c-stock">' +
+    '<label for="stock" class="form-label fw-semibold">Stock</label>' +
+    '<input id="stock" type="number" min="0" step="1" class="form-control" value="' + producto.stock + '"></div>' +
+    '<div class="col-12" id="c-categoria">' +
+    '<label for="categoria" class="form-label fw-semibold">Categoría</label>' +
+    '<select id="categoria" class="form-select">' + opciones + "</select></div>" +
+    '<div class="col-12">' +
+    '<label for="descripcion" class="form-label fw-semibold">Descripción</label>' +
+    '<textarea id="descripcion" rows="3" class="form-control">' + limpiar(producto.descripcion) + "</textarea></div>" +
+    "</div></div>" +
+    '<div class="card-footer bg-white d-flex gap-2 justify-content-end">' +
+    '<a class="btn btn-outline-secondary" href="#/productos">Cancelar</a>' +
+    '<button class="btn btn-primary" type="submit">Guardar</button></div></form>';
 
+  // Marca un campo con error usando las clases de validación de Bootstrap
   function marcarError(campo, texto) {
     const caja = document.getElementById("c-" + campo);
-    caja.classList.add("con-error");
+    caja.querySelector("input, select").classList.add("is-invalid");
     const p = document.createElement("div");
-    p.className = "mensaje-error";
+    p.className = "invalid-feedback d-block";
     p.textContent = texto;
     caja.appendChild(p);
   }
 
   document.getElementById("formulario").addEventListener("submit", async (evento) => {
     evento.preventDefault();
-    document.querySelectorAll(".mensaje-error").forEach((e) => e.remove());
-    document.querySelectorAll(".con-error").forEach((e) => e.classList.remove("con-error"));
+    document.querySelectorAll(".invalid-feedback").forEach((e) => e.remove());
+    document.querySelectorAll(".is-invalid").forEach((e) => e.classList.remove("is-invalid"));
 
     const nombre = document.getElementById("nombre").value.trim();
     const sku = document.getElementById("sku").value.trim();
