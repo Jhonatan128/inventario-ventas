@@ -251,21 +251,43 @@ async function vistaFormulario(id) {
 async function vistaDetalle(id) {
   const p = await api.producto(id);
 
+  // Una fila de la lista de datos del producto
+  function fila(etiqueta, valor) {
+    return (
+      '<li class="list-group-item d-flex justify-content-between align-items-start gap-3">' +
+      '<span class="text-muted">' + etiqueta + '</span><span class="text-end">' + valor + "</span></li>"
+    );
+  }
+
+  const agotado = p.stock === 0;
+
   contenido.innerHTML =
-    '<div class="encabezado"><h1>' + limpiar(p.nombre) + "</h1><div>" +
-    '<a class="boton gris" href="#/productos">Volver</a> ' +
-    '<a class="boton" href="#/productos/' + p.id + '/editar">Editar</a></div></div>' +
-    '<div class="detalle"><div class="tarjeta lista-datos"><h2>Información</h2>' +
-    "<div><span>SKU</span>" + limpiar(p.sku) + "</div>" +
-    "<div><span>Categoría</span>" + limpiar(p.categoria) + "</div>" +
-    "<div><span>Precio</span>" + dinero(p.precio) + "</div>" +
-    "<div><span>Stock</span>" + etiquetaStock(p.stock) + "</div>" +
-    "<div><span>Registrado</span>" + limpiar(p.creado) + "</div>" +
-    "<div><span>Descripción</span>" + limpiar(p.descripcion) + "</div></div>" +
-    '<div class="tarjeta"><h2>Registrar venta</h2>' +
-    "<p>Al vender, el stock disponible se descuenta.</p>" +
-    '<div class="venta"><input id="cantidad" type="number" min="1" value="1">' +
-    '<button id="btn-vender" class="boton verde">Vender</button></div></div></div>';
+    '<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">' +
+    '<h1 class="h3 mb-0">' + limpiar(p.nombre) + "</h1>" +
+    '<div class="d-flex gap-2">' +
+    '<a class="btn btn-outline-secondary" href="#/productos">Volver</a>' +
+    '<a class="btn btn-primary" href="#/productos/' + p.id + '/editar">Editar</a></div></div>' +
+    '<div class="row g-3">' +
+    '<div class="col-12 col-lg-7"><div class="card shadow-sm h-100">' +
+    '<div class="card-header bg-white fw-semibold">Información</div>' +
+    '<ul class="list-group list-group-flush">' +
+    fila("SKU", limpiar(p.sku)) +
+    fila("Categoría", limpiar(p.categoria)) +
+    fila("Precio", dinero(p.precio)) +
+    fila("Stock", etiquetaStock(p.stock)) +
+    fila("Registrado", limpiar(p.creado)) +
+    fila("Descripción", limpiar(p.descripcion) || '<span class="text-muted">Sin descripción</span>') +
+    "</ul></div></div>" +
+    '<div class="col-12 col-lg-5"><div class="card shadow-sm h-100">' +
+    '<div class="card-header bg-white fw-semibold">Registrar venta</div>' +
+    '<div class="card-body">' +
+    '<p class="text-muted small">Al vender, el stock disponible se descuenta.</p>' +
+    '<label for="cantidad" class="form-label fw-semibold">Cantidad</label>' +
+    '<div class="input-group">' +
+    '<input id="cantidad" type="number" min="1" value="1" class="form-control"' + (agotado ? " disabled" : "") + ">" +
+    '<button id="btn-vender" class="btn btn-success"' + (agotado ? " disabled" : "") + ">Vender</button></div>" +
+    (agotado ? '<div class="form-text text-danger">Producto agotado: no se puede vender.</div>' : "") +
+    "</div></div></div></div>";
 
   document.getElementById("btn-vender").addEventListener("click", async () => {
     const cantidad = Number(document.getElementById("cantidad").value);
