@@ -30,15 +30,15 @@ async function navegar() {
     contenido.innerHTML = '<div class="tarjeta vacio">' + limpiar(e.message) + "</div>";
   }
 
-  document.querySelectorAll(".menu a").forEach((a) => {
-    a.classList.toggle("activo", a.dataset.ruta === activo && !a.classList.contains("destacado"));
+  document.querySelectorAll("#menu a").forEach((a) => {
+    a.classList.toggle("active", a.dataset.ruta === activo && !a.classList.contains("btn"));
   });
-  document.getElementById("menu").classList.remove("abierto");
-}
 
-document.getElementById("btn-menu").addEventListener("click", () => {
-  document.getElementById("menu").classList.toggle("abierto");
-});
+  const menu = document.getElementById("menu");
+  if (menu.classList.contains("show")) {
+    bootstrap.Collapse.getOrCreateInstance(menu, { toggle: false }).hide();
+  }
+}
 
 window.addEventListener("hashchange", navegar);
 navegar();

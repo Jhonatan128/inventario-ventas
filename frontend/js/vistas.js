@@ -14,9 +14,9 @@ function limpiar(texto) {
 }
 
 function etiquetaStock(stock) {
-  if (stock === 0) return '<span class="etiqueta agotado">Agotado</span>';
-  if (stock <= 5) return '<span class="etiqueta bajo">' + stock + " (bajo)</span>";
-  return '<span class="etiqueta">' + stock + "</span>";
+  if (stock === 0) return '<span class="badge text-bg-danger">Agotado</span>';
+  if (stock <= 5) return '<span class="badge text-bg-warning">' + stock + " (bajo)</span>";
+  return '<span class="badge text-bg-success">' + stock + "</span>";
 }
 
 function mostrarAviso(texto, esError) {
@@ -27,6 +27,17 @@ function mostrarAviso(texto, esError) {
 }
 
 // ---------- 1. Inicio ----------
+function tarjetaDato(numero, texto, color) {
+  return (
+    '<div class="col-12 col-md-4">' +
+    '<div class="card shadow-sm border-0 border-start border-4 border-' + color + ' h-100">' +
+    '<div class="card-body">' +
+    '<div class="fs-3 fw-bold">' + numero + "</div>" +
+    '<div class="text-muted">' + texto + "</div>" +
+    "</div></div></div>"
+  );
+}
+
 async function vistaInicio() {
   const datos = await api.resumen();
 
@@ -35,25 +46,27 @@ async function vistaInicio() {
     filas +=
       "<tr><td>" + limpiar(p.nombre) + "</td><td>" + limpiar(p.categoria) +
       "</td><td>" + etiquetaStock(p.stock) +
-      '</td><td class="derecha"><a href="#/productos/' + p.id + '">Ver</a></td></tr>';
+      '</td><td class="text-end"><a class="btn btn-outline-primary btn-sm" href="#/productos/' +
+      p.id + '">Ver</a></td></tr>';
   });
   if (filas === "") {
-    filas = '<tr><td colspan="4" class="vacio">No hay productos con poco stock</td></tr>';
+    filas =
+      '<tr><td colspan="4" class="text-center text-muted py-4">No hay productos con poco stock</td></tr>';
   }
 
   contenido.innerHTML =
-    "<h1>Panel de inventario</h1>" +
-    '<div class="rejilla">' +
-    '<div class="dato"><div class="numero">' + datos.total_productos +
-    '</div><div class="texto">Productos registrados</div></div>' +
-    '<div class="dato"><div class="numero">' + datos.total_categorias +
-    '</div><div class="texto">Categorías</div></div>' +
-    '<div class="dato"><div class="numero">' + dinero(datos.valor_inventario) +
-    '</div><div class="texto">Valor total del inventario</div></div>' +
+    '<h1 class="h3 mb-4">Panel de inventario</h1>' +
+    '<div class="row g-3 mb-4">' +
+    tarjetaDato(datos.total_productos, "Productos registrados", "primary") +
+    tarjetaDato(datos.total_categorias, "Categorías", "success") +
+    tarjetaDato(dinero(datos.valor_inventario), "Valor total del inventario", "warning") +
     "</div>" +
-    '<div class="tarjeta"><h2>Productos con stock bajo (5 o menos)</h2>' +
-    '<div class="tabla-scroll"><table><thead><tr><th>Producto</th><th>Categoría</th>' +
-    "<th>Stock</th><th></th></tr></thead><tbody>" + filas + "</tbody></table></div></div>";
+    '<div class="card shadow-sm">' +
+    '<div class="card-header bg-white fw-semibold">Productos con stock bajo (5 o menos)</div>' +
+    '<div class="table-responsive">' +
+    '<table class="table table-hover align-middle mb-0">' +
+    '<thead class="table-light"><tr><th>Producto</th><th>Categoría</th><th>Stock</th><th></th></tr></thead>' +
+    "<tbody>" + filas + "</tbody></table></div></div>";
 }
 
 // ---------- 2. Listado de productos ----------
@@ -66,40 +79,55 @@ async function vistaProductos() {
   });
 
   contenido.innerHTML =
-    '<div class="encabezado"><h1>Productos</h1>' +
-    '<a class="boton" href="#/productos/nuevo">+ Nuevo producto</a></div>' +
-    '<div class="tarjeta"><div class="filtros">' +
-    '<input id="buscar" type="text" placeholder="Buscar por nombre o SKU">' +
-    '<select id="filtro-categoria">' + opciones + "</select></div>" +
-    '<div id="tabla" class="tabla-scroll"></div></div>';
+    '<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">' +
+    '<h1 class="h3 mb-0">Productos</h1>' +
+    '<a class="btn btn-primary" href="#/productos/nuevo">+ Nuevo producto</a></div>' +
+    '<div class="card shadow-sm"><div class="card-body">' +
+    '<div class="row g-2 mb-3">' +
+    '<div class="col-12 col-md-8">' +
+    '<input id="buscar" type="text" class="form-control" placeholder="Buscar por nombre o SKU"></div>' +
+    '<div class="col-12 col-md-4">' +
+    '<select id="filtro-categoria" class="form-select">' + opciones + "</select></div>" +
+    "</div>" +
+    '<div id="tabla" class="table-responsive"></div>' +
+    "</div></div>";
 
   async function cargar() {
     const texto = document.getElementById("buscar").value;
     const categoria = document.getElementById("filtro-categoria").value;
     const productos = await api.productos(texto, categoria);
+    const tabla = document.getElementById("tabla");
 
     if (productos.length === 0) {
-      document.getElementById("tabla").innerHTML =
-        '<div class="vacio">No se encontraron productos</div>';
+      tabla.innerHTML = '<div class="text-center text-muted py-4">No se encontraron productos</div>';
       return;
     }
 
     let filas = "";
     productos.forEach((p) => {
       filas +=
-        "<tr><td>" + limpiar(p.sku) + "</td><td>" + limpiar(p.nombre) + "</td><td>" +
-        limpiar(p.categoria) + '</td><td class="derecha">' + dinero(p.precio) +
-        "</td><td>" + etiquetaStock(p.stock) + '</td><td class="acciones">' +
-        '<a class="boton pequeno" href="#/productos/' + p.id + '">Ver</a> ' +
-        '<a class="boton pequeno gris" href="#/productos/' + p.id + '/editar">Editar</a> ' +
-        '<button class="boton pequeno rojo" data-borrar="' + p.id + '">Eliminar</button>' +
-        "</td></tr>";
+        "<tr>" +
+        '<td class="d-none d-md-table-cell">' + limpiar(p.sku) + "</td>" +
+        "<td>" + limpiar(p.nombre) +
+        '<div class="small text-muted d-md-none">' + limpiar(p.sku) + " · " + limpiar(p.categoria) + "</div></td>" +
+        '<td class="d-none d-md-table-cell">' + limpiar(p.categoria) + "</td>" +
+        '<td class="text-end text-nowrap">' + dinero(p.precio) + "</td>" +
+        "<td>" + etiquetaStock(p.stock) + "</td>" +
+        '<td class="text-end text-nowrap">' +
+        '<div class="d-flex flex-column flex-md-row gap-1 justify-content-end">' +
+        '<a class="btn btn-sm btn-outline-primary" href="#/productos/' + p.id + '">Ver</a>' +
+        '<a class="btn btn-sm btn-outline-secondary" href="#/productos/' + p.id + '/editar">Editar</a>' +
+        '<button class="btn btn-sm btn-outline-danger" data-borrar="' + p.id + '">Eliminar</button>' +
+        "</div></td></tr>";
     });
 
-    document.getElementById("tabla").innerHTML =
-      "<table><thead><tr><th>SKU</th><th>Nombre</th><th>Categoría</th>" +
-      '<th class="derecha">Precio</th><th>Stock</th><th></th></tr></thead><tbody>' +
-      filas + "</tbody></table>";
+    tabla.innerHTML =
+      '<table class="table table-hover align-middle mb-0">' +
+      '<thead class="table-light"><tr>' +
+      '<th class="d-none d-md-table-cell">SKU</th><th>Nombre</th>' +
+      '<th class="d-none d-md-table-cell">Categoría</th>' +
+      '<th class="text-end">Precio</th><th>Stock</th><th></th>' +
+      "</tr></thead><tbody>" + filas + "</tbody></table>";
 
     document.querySelectorAll("[data-borrar]").forEach((boton) => {
       boton.addEventListener("click", async () => {
@@ -133,38 +161,47 @@ async function vistaFormulario(id) {
   });
 
   contenido.innerHTML =
-    "<h1>" + (id ? "Editar producto" : "Nuevo producto") + "</h1>" +
-    '<form id="formulario" class="tarjeta" novalidate>' +
-    '<div class="fila-doble">' +
-    '<div class="campo" id="c-nombre"><label for="nombre">Nombre</label>' +
-    '<input id="nombre" type="text" value="' + limpiar(producto.nombre) + '"></div>' +
-    '<div class="campo" id="c-sku"><label for="sku">SKU (código)</label>' +
-    '<input id="sku" type="text" value="' + limpiar(producto.sku) + '"></div></div>' +
-    '<div class="fila-doble">' +
-    '<div class="campo" id="c-precio"><label for="precio">Precio</label>' +
-    '<input id="precio" type="number" min="0" step="any" value="' + producto.precio + '"></div>' +
-    '<div class="campo" id="c-stock"><label for="stock">Stock</label>' +
-    '<input id="stock" type="number" min="0" step="1" value="' + producto.stock + '"></div></div>' +
-    '<div class="campo" id="c-categoria"><label for="categoria">Categoría</label>' +
-    '<select id="categoria">' + opciones + "</select></div>" +
-    '<div class="campo"><label for="descripcion">Descripción</label>' +
-    '<textarea id="descripcion" rows="3">' + limpiar(producto.descripcion) + "</textarea></div>" +
-    '<button class="boton" type="submit">Guardar</button> ' +
-    '<a class="boton gris" href="#/productos">Cancelar</a></form>';
+    '<h1 class="h3 mb-3">' + (id ? "Editar producto" : "Nuevo producto") + "</h1>" +
+    '<form id="formulario" class="card shadow-sm" novalidate><div class="card-body">' +
+    '<div class="row g-3">' +
+    '<div class="col-12 col-md-6" id="c-nombre">' +
+    '<label for="nombre" class="form-label fw-semibold">Nombre</label>' +
+    '<input id="nombre" type="text" class="form-control" value="' + limpiar(producto.nombre) + '"></div>' +
+    '<div class="col-12 col-md-6" id="c-sku">' +
+    '<label for="sku" class="form-label fw-semibold">SKU (código)</label>' +
+    '<input id="sku" type="text" class="form-control" value="' + limpiar(producto.sku) + '"></div>' +
+    '<div class="col-6" id="c-precio">' +
+    '<label for="precio" class="form-label fw-semibold">Precio</label>' +
+    '<div class="input-group"><span class="input-group-text">$</span>' +
+    '<input id="precio" type="number" min="0" step="any" class="form-control" value="' + producto.precio + '"></div></div>' +
+    '<div class="col-6" id="c-stock">' +
+    '<label for="stock" class="form-label fw-semibold">Stock</label>' +
+    '<input id="stock" type="number" min="0" step="1" class="form-control" value="' + producto.stock + '"></div>' +
+    '<div class="col-12" id="c-categoria">' +
+    '<label for="categoria" class="form-label fw-semibold">Categoría</label>' +
+    '<select id="categoria" class="form-select">' + opciones + "</select></div>" +
+    '<div class="col-12">' +
+    '<label for="descripcion" class="form-label fw-semibold">Descripción</label>' +
+    '<textarea id="descripcion" rows="3" class="form-control">' + limpiar(producto.descripcion) + "</textarea></div>" +
+    "</div></div>" +
+    '<div class="card-footer bg-white d-flex gap-2 justify-content-end">' +
+    '<a class="btn btn-outline-secondary" href="#/productos">Cancelar</a>' +
+    '<button class="btn btn-primary" type="submit">Guardar</button></div></form>';
 
+  // Marca un campo con error usando las clases de validación de Bootstrap
   function marcarError(campo, texto) {
     const caja = document.getElementById("c-" + campo);
-    caja.classList.add("con-error");
+    caja.querySelector("input, select").classList.add("is-invalid");
     const p = document.createElement("div");
-    p.className = "mensaje-error";
+    p.className = "invalid-feedback d-block";
     p.textContent = texto;
     caja.appendChild(p);
   }
 
   document.getElementById("formulario").addEventListener("submit", async (evento) => {
     evento.preventDefault();
-    document.querySelectorAll(".mensaje-error").forEach((e) => e.remove());
-    document.querySelectorAll(".con-error").forEach((e) => e.classList.remove("con-error"));
+    document.querySelectorAll(".invalid-feedback").forEach((e) => e.remove());
+    document.querySelectorAll(".is-invalid").forEach((e) => e.classList.remove("is-invalid"));
 
     const nombre = document.getElementById("nombre").value.trim();
     const sku = document.getElementById("sku").value.trim();
@@ -214,21 +251,43 @@ async function vistaFormulario(id) {
 async function vistaDetalle(id) {
   const p = await api.producto(id);
 
+  // Una fila de la lista de datos del producto
+  function fila(etiqueta, valor) {
+    return (
+      '<li class="list-group-item d-flex justify-content-between align-items-start gap-3">' +
+      '<span class="text-muted">' + etiqueta + '</span><span class="text-end">' + valor + "</span></li>"
+    );
+  }
+
+  const agotado = p.stock === 0;
+
   contenido.innerHTML =
-    '<div class="encabezado"><h1>' + limpiar(p.nombre) + "</h1><div>" +
-    '<a class="boton gris" href="#/productos">Volver</a> ' +
-    '<a class="boton" href="#/productos/' + p.id + '/editar">Editar</a></div></div>' +
-    '<div class="detalle"><div class="tarjeta lista-datos"><h2>Información</h2>' +
-    "<div><span>SKU</span>" + limpiar(p.sku) + "</div>" +
-    "<div><span>Categoría</span>" + limpiar(p.categoria) + "</div>" +
-    "<div><span>Precio</span>" + dinero(p.precio) + "</div>" +
-    "<div><span>Stock</span>" + etiquetaStock(p.stock) + "</div>" +
-    "<div><span>Registrado</span>" + limpiar(p.creado) + "</div>" +
-    "<div><span>Descripción</span>" + limpiar(p.descripcion) + "</div></div>" +
-    '<div class="tarjeta"><h2>Registrar venta</h2>' +
-    "<p>Al vender, el stock disponible se descuenta.</p>" +
-    '<div class="venta"><input id="cantidad" type="number" min="1" value="1">' +
-    '<button id="btn-vender" class="boton verde">Vender</button></div></div></div>';
+    '<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">' +
+    '<h1 class="h3 mb-0">' + limpiar(p.nombre) + "</h1>" +
+    '<div class="d-flex gap-2">' +
+    '<a class="btn btn-outline-secondary" href="#/productos">Volver</a>' +
+    '<a class="btn btn-primary" href="#/productos/' + p.id + '/editar">Editar</a></div></div>' +
+    '<div class="row g-3">' +
+    '<div class="col-12 col-lg-7"><div class="card shadow-sm h-100">' +
+    '<div class="card-header bg-white fw-semibold">Información</div>' +
+    '<ul class="list-group list-group-flush">' +
+    fila("SKU", limpiar(p.sku)) +
+    fila("Categoría", limpiar(p.categoria)) +
+    fila("Precio", dinero(p.precio)) +
+    fila("Stock", etiquetaStock(p.stock)) +
+    fila("Registrado", limpiar(p.creado)) +
+    fila("Descripción", limpiar(p.descripcion) || '<span class="text-muted">Sin descripción</span>') +
+    "</ul></div></div>" +
+    '<div class="col-12 col-lg-5"><div class="card shadow-sm h-100">' +
+    '<div class="card-header bg-white fw-semibold">Registrar venta</div>' +
+    '<div class="card-body">' +
+    '<p class="text-muted small">Al vender, el stock disponible se descuenta.</p>' +
+    '<label for="cantidad" class="form-label fw-semibold">Cantidad</label>' +
+    '<div class="input-group">' +
+    '<input id="cantidad" type="number" min="1" value="1" class="form-control"' + (agotado ? " disabled" : "") + ">" +
+    '<button id="btn-vender" class="btn btn-success"' + (agotado ? " disabled" : "") + ">Vender</button></div>" +
+    (agotado ? '<div class="form-text text-danger">Producto agotado: no se puede vender.</div>' : "") +
+    "</div></div></div></div>";
 
   document.getElementById("btn-vender").addEventListener("click", async () => {
     const cantidad = Number(document.getElementById("cantidad").value);
