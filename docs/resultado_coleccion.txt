@@ -1,0 +1,13 @@
+Peticion                     Metodo  Esper. Obtenido  Resultado
+1. Crear categoria           POST    201    201       PASO
+2. Crear producto            POST    201    201       PASO
+3. Listar productos          GET     200    200       PASO
+4. Ver un producto           GET     200    200       PASO
+5. Actualizar producto       PUT     200    200       PASO
+6. Registrar venta           POST    200    200       PASO
+7. Venta mayor al stock      POST    400    400       PASO
+8. Producto inexistente      GET     404    404       PASO
+9. Datos invalidos           POST    400    400       PASO
+10. Eliminar producto        DELETE  200    200       PASO
+11. Eliminar categoria       DELETE  200    200       PASO
+Total: 11 peticiones, 11 correctas

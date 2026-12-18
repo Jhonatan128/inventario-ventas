@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inventario de Ventas</title>
+  <link rel="icon" href="data:,">
+  <!-- Bootstrap 5 -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+  <header>
+    <nav class="navbar navbar-expand-md navbar-dark bg-dark">
+      <div class="container">
+        <a href="#/" class="navbar-brand fw-bold">Inventario<span class="text-info">Ventas</span></a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse"
+                data-bs-target="#menu" aria-controls="menu" aria-expanded="false"
+                aria-label="Abrir menú">
+          <span class="navbar-toggler-icon"></span>
+        </button>
+        <div id="menu" class="collapse navbar-collapse">
+          <ul class="navbar-nav ms-auto align-items-md-center gap-md-1">
+            <li class="nav-item"><a class="nav-link" href="#/" data-ruta="inicio">Inicio</a></li>
+            <li class="nav-item"><a class="nav-link" href="#/productos" data-ruta="productos">Productos</a></li>
+            <li class="nav-item"><a class="nav-link" href="#/categorias" data-ruta="categorias">Categorías</a></li>
+            <li class="nav-item">
+              <a class="btn btn-primary btn-sm ms-md-2 my-2 my-md-0" href="#/productos/nuevo" data-ruta="nuevo">+ Nuevo producto</a>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </nav>
+  </header>
+
+  <main id="contenido" class="contenedor"></main>
+
+  <div id="aviso" class="aviso oculto"></div>
+
+  <footer class="pie">Actividad de Conocimiento Aplicado - Desarrollo Web</footer>
+
+  <!-- JavaScript de Bootstrap (menú desplegable en celular) -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/vistas.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
