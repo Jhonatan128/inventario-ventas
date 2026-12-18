@@ -1,21 +1,37 @@
 import os
-import sqlite3
+import pyodbc
 
 from flask import Flask, g, jsonify, request, send_from_directory
 from werkzeug.exceptions import HTTPException
 
-from db import conectar, crear_tablas
+from db import conectar, crear_tablas, fila_a_dict, filas_a_dicts
 from validaciones import validar_categoria, validar_producto
 
 CARPETA = os.path.dirname(os.path.abspath(__file__))
 CARPETA_FRONT = os.path.join(CARPETA, "..", "frontend")
 
 
+def es_error_duplicado(exc):
+    texto = str(exc)
+    return "2627" in texto or "2601" in texto or "UNIQUE" in texto.upper()
+
+
+def normalizar_producto(datos):
+    if not datos:
+        return datos
+    item = dict(datos)
+    if "precio" in item and item["precio"] is not None:
+        item["precio"] = float(item["precio"])
+    return item
+
+
 def crear_app(ruta_bd=None):
     app = Flask(__name__, static_folder=None)
-    app.config["RUTA_BD"] = ruta_bd or os.path.join(CARPETA, "inventario.db")
+    bd_config = os.getenv("SQLSERVER_BD", "inventario_db")
+    if ruta_bd and str(ruta_bd).lower().endswith(".db"):
+        ruta_bd = bd_config
+    app.config["RUTA_BD"] = ruta_bd or bd_config
     crear_tablas(app.config["RUTA_BD"], con_datos=ruta_bd is None)
-
     # ---------- conexion a la base de datos ----------
     def obtener_bd():
         if "bd" not in g:
@@ -26,7 +42,11 @@ def crear_app(ruta_bd=None):
     def cerrar_bd(error):
         bd = g.pop("bd", None)
         if bd is not None:
-            bd.close()
+            try:
+                if error is not None:
+                    bd.rollback()
+            finally:
+                bd.close()
 
     def error(mensaje, codigo):
         return jsonify({"error": mensaje}), codigo
@@ -50,23 +70,26 @@ def crear_app(ruta_bd=None):
     # ---------- categorias ----------
     @app.get("/api/categorias")
     def listar_categorias():
-        filas = obtener_bd().execute(
+        cur = obtener_bd().cursor()
+        cur.execute(
             """SELECT c.id, c.nombre, c.descripcion,
                       COUNT(p.id) AS total_productos
-               FROM categorias c
-               LEFT JOIN productos p ON p.categoria_id = c.id
-               GROUP BY c.id ORDER BY c.nombre"""
-        ).fetchall()
-        return jsonify([dict(f) for f in filas]), 200
+               FROM dbo.categorias c
+               LEFT JOIN dbo.productos p ON p.categoria_id = c.id
+               GROUP BY c.id, c.nombre, c.descripcion
+               ORDER BY c.nombre"""
+        )
+        filas = filas_a_dicts(cur, cur.fetchall())
+        return jsonify(filas), 200
 
     @app.get("/api/categorias/<int:id>")
     def ver_categoria(id):
-        fila = obtener_bd().execute(
-            "SELECT * FROM categorias WHERE id = ?", (id,)
-        ).fetchone()
+        cur = obtener_bd().cursor()
+        cur.execute("SELECT * FROM dbo.categorias WHERE id = ?", (id,))
+        fila = fila_a_dict(cur, cur.fetchone())
         if fila is None:
             return error("La categoria no existe", 404)
-        return jsonify(dict(fila)), 200
+        return jsonify(fila), 200
 
     @app.post("/api/categorias")
     def crear_categoria():
@@ -76,24 +99,32 @@ def crear_app(ruta_bd=None):
             return jsonify({"error": "Datos invalidos", "detalles": errores}), 400
 
         bd = obtener_bd()
+        cur = bd.cursor()
         try:
-            cursor = bd.execute(
-                "INSERT INTO categorias (nombre, descripcion) VALUES (?, ?)",
+            cur.execute(
+                """INSERT INTO dbo.categorias (nombre, descripcion)
+                   OUTPUT INSERTED.id
+                   VALUES (?, ?)""",
                 (datos["nombre"].strip(), datos.get("descripcion", "").strip()),
             )
+            nuevo_id = cur.fetchone()[0]
             bd.commit()
-        except sqlite3.IntegrityError:
-            return error("Ya existe una categoria con ese nombre", 400)
+        except pyodbc.IntegrityError as exc:
+            bd.rollback()
+            if es_error_duplicado(exc):
+                return error("Ya existe una categoria con ese nombre", 400)
+            return error("Error de integridad en categorias", 400)
 
-        fila = bd.execute(
-            "SELECT * FROM categorias WHERE id = ?", (cursor.lastrowid,)
-        ).fetchone()
-        return jsonify(dict(fila)), 201
+        cur.execute("SELECT * FROM dbo.categorias WHERE id = ?", (nuevo_id,))
+        fila = fila_a_dict(cur, cur.fetchone())
+        return jsonify(fila), 201
 
     @app.put("/api/categorias/<int:id>")
     def actualizar_categoria(id):
         bd = obtener_bd()
-        if bd.execute("SELECT id FROM categorias WHERE id = ?", (id,)).fetchone() is None:
+        cur = bd.cursor()
+        cur.execute("SELECT id FROM dbo.categorias WHERE id = ?", (id,))
+        if cur.fetchone() is None:
             return error("La categoria no existe", 404)
 
         datos = request.get_json(silent=True)
@@ -102,37 +133,42 @@ def crear_app(ruta_bd=None):
             return jsonify({"error": "Datos invalidos", "detalles": errores}), 400
 
         try:
-            bd.execute(
-                "UPDATE categorias SET nombre = ?, descripcion = ? WHERE id = ?",
+            cur.execute(
+                "UPDATE dbo.categorias SET nombre = ?, descripcion = ? WHERE id = ?",
                 (datos["nombre"].strip(), datos.get("descripcion", "").strip(), id),
             )
             bd.commit()
-        except sqlite3.IntegrityError:
-            return error("Ya existe una categoria con ese nombre", 400)
+        except pyodbc.IntegrityError as exc:
+            bd.rollback()
+            if es_error_duplicado(exc):
+                return error("Ya existe una categoria con ese nombre", 400)
+            return error("Error de integridad en categorias", 400)
 
-        fila = bd.execute("SELECT * FROM categorias WHERE id = ?", (id,)).fetchone()
-        return jsonify(dict(fila)), 200
+        cur.execute("SELECT * FROM dbo.categorias WHERE id = ?", (id,))
+        fila = fila_a_dict(cur, cur.fetchone())
+        return jsonify(fila), 200
 
     @app.delete("/api/categorias/<int:id>")
     def eliminar_categoria(id):
         bd = obtener_bd()
-        if bd.execute("SELECT id FROM categorias WHERE id = ?", (id,)).fetchone() is None:
+        cur = bd.cursor()
+        cur.execute("SELECT id FROM dbo.categorias WHERE id = ?", (id,))
+        if cur.fetchone() is None:
             return error("La categoria no existe", 404)
 
-        usados = bd.execute(
-            "SELECT COUNT(*) FROM productos WHERE categoria_id = ?", (id,)
-        ).fetchone()[0]
+        cur.execute("SELECT COUNT(*) FROM dbo.productos WHERE categoria_id = ?", (id,))
+        usados = cur.fetchone()[0]
         if usados > 0:
             return error("No se puede eliminar: la categoria tiene productos", 400)
 
-        bd.execute("DELETE FROM categorias WHERE id = ?", (id,))
+        cur.execute("DELETE FROM dbo.categorias WHERE id = ?", (id,))
         bd.commit()
         return jsonify({"mensaje": "Categoria eliminada"}), 200
 
     # ---------- productos ----------
     consulta_producto = """SELECT p.*, c.nombre AS categoria
-                           FROM productos p
-                           JOIN categorias c ON c.id = p.categoria_id"""
+                           FROM dbo.productos p
+                           JOIN dbo.categorias c ON c.id = p.categoria_id"""
 
     @app.get("/api/productos")
     def listar_productos():
@@ -151,17 +187,19 @@ def crear_app(ruta_bd=None):
             parametros.append(int(categoria))
         sql += " ORDER BY p.nombre"
 
-        filas = obtener_bd().execute(sql, parametros).fetchall()
-        return jsonify([dict(f) for f in filas]), 200
+        cur = obtener_bd().cursor()
+        cur.execute(sql, parametros)
+        filas = [normalizar_producto(f) for f in filas_a_dicts(cur, cur.fetchall())]
+        return jsonify(filas), 200
 
     @app.get("/api/productos/<int:id>")
     def ver_producto(id):
-        fila = obtener_bd().execute(
-            consulta_producto + " WHERE p.id = ?", (id,)
-        ).fetchone()
+        cur = obtener_bd().cursor()
+        cur.execute(consulta_producto + " WHERE p.id = ?", (id,))
+        fila = fila_a_dict(cur, cur.fetchone())
         if fila is None:
             return error("El producto no existe", 404)
-        return jsonify(dict(fila)), 200
+        return jsonify(normalizar_producto(fila)), 200
 
     @app.post("/api/productos")
     def crear_producto():
@@ -171,15 +209,16 @@ def crear_app(ruta_bd=None):
             return jsonify({"error": "Datos invalidos", "detalles": errores}), 400
 
         bd = obtener_bd()
-        if bd.execute(
-            "SELECT id FROM categorias WHERE id = ?", (datos["categoria_id"],)
-        ).fetchone() is None:
+        cur = bd.cursor()
+        cur.execute("SELECT id FROM dbo.categorias WHERE id = ?", (datos["categoria_id"],))
+        if cur.fetchone() is None:
             return error("La categoria indicada no existe", 400)
 
         try:
-            cursor = bd.execute(
-                """INSERT INTO productos
+            cur.execute(
+                """INSERT INTO dbo.productos
                    (nombre, sku, precio, stock, descripcion, categoria_id)
+                   OUTPUT INSERTED.id
                    VALUES (?, ?, ?, ?, ?, ?)""",
                 (
                     datos["nombre"].strip(),
@@ -190,19 +229,24 @@ def crear_app(ruta_bd=None):
                     datos["categoria_id"],
                 ),
             )
+            nuevo_id = cur.fetchone()[0]
             bd.commit()
-        except sqlite3.IntegrityError:
-            return error("Ya existe un producto con ese SKU", 400)
+        except pyodbc.IntegrityError as exc:
+            bd.rollback()
+            if es_error_duplicado(exc):
+                return error("Ya existe un producto con ese SKU", 400)
+            return error("Error de integridad en productos", 400)
 
-        fila = bd.execute(
-            consulta_producto + " WHERE p.id = ?", (cursor.lastrowid,)
-        ).fetchone()
-        return jsonify(dict(fila)), 201
+        cur.execute(consulta_producto + " WHERE p.id = ?", (nuevo_id,))
+        fila = fila_a_dict(cur, cur.fetchone())
+        return jsonify(normalizar_producto(fila)), 201
 
     @app.put("/api/productos/<int:id>")
     def actualizar_producto(id):
         bd = obtener_bd()
-        if bd.execute("SELECT id FROM productos WHERE id = ?", (id,)).fetchone() is None:
+        cur = bd.cursor()
+        cur.execute("SELECT id FROM dbo.productos WHERE id = ?", (id,))
+        if cur.fetchone() is None:
             return error("El producto no existe", 404)
 
         datos = request.get_json(silent=True)
@@ -210,14 +254,13 @@ def crear_app(ruta_bd=None):
         if errores:
             return jsonify({"error": "Datos invalidos", "detalles": errores}), 400
 
-        if bd.execute(
-            "SELECT id FROM categorias WHERE id = ?", (datos["categoria_id"],)
-        ).fetchone() is None:
+        cur.execute("SELECT id FROM dbo.categorias WHERE id = ?", (datos["categoria_id"],))
+        if cur.fetchone() is None:
             return error("La categoria indicada no existe", 400)
 
         try:
-            bd.execute(
-                """UPDATE productos
+            cur.execute(
+                """UPDATE dbo.productos
                    SET nombre = ?, sku = ?, precio = ?, stock = ?,
                        descripcion = ?, categoria_id = ?
                    WHERE id = ?""",
@@ -232,25 +275,33 @@ def crear_app(ruta_bd=None):
                 ),
             )
             bd.commit()
-        except sqlite3.IntegrityError:
-            return error("Ya existe un producto con ese SKU", 400)
+        except pyodbc.IntegrityError as exc:
+            bd.rollback()
+            if es_error_duplicado(exc):
+                return error("Ya existe un producto con ese SKU", 400)
+            return error("Error de integridad en productos", 400)
 
-        fila = bd.execute(consulta_producto + " WHERE p.id = ?", (id,)).fetchone()
-        return jsonify(dict(fila)), 200
+        cur.execute(consulta_producto + " WHERE p.id = ?", (id,))
+        fila = fila_a_dict(cur, cur.fetchone())
+        return jsonify(normalizar_producto(fila)), 200
 
     @app.delete("/api/productos/<int:id>")
     def eliminar_producto(id):
         bd = obtener_bd()
-        if bd.execute("SELECT id FROM productos WHERE id = ?", (id,)).fetchone() is None:
+        cur = bd.cursor()
+        cur.execute("SELECT id FROM dbo.productos WHERE id = ?", (id,))
+        if cur.fetchone() is None:
             return error("El producto no existe", 404)
-        bd.execute("DELETE FROM productos WHERE id = ?", (id,))
+        cur.execute("DELETE FROM dbo.productos WHERE id = ?", (id,))
         bd.commit()
         return jsonify({"mensaje": "Producto eliminado"}), 200
 
     @app.post("/api/productos/<int:id>/vender")
     def vender_producto(id):
         bd = obtener_bd()
-        fila = bd.execute("SELECT stock FROM productos WHERE id = ?", (id,)).fetchone()
+        cur = bd.cursor()
+        cur.execute("SELECT stock FROM dbo.productos WHERE id = ?", (id,))
+        fila = cur.fetchone()
         if fila is None:
             return error("El producto no existe", 404)
 
@@ -258,32 +309,37 @@ def crear_app(ruta_bd=None):
         cantidad = datos.get("cantidad")
         if isinstance(cantidad, bool) or not isinstance(cantidad, int) or cantidad <= 0:
             return error("La cantidad debe ser un entero mayor que cero", 400)
-        if cantidad > fila["stock"]:
+        if cantidad > fila[0]:
             return error("No hay stock suficiente", 400)
 
-        bd.execute(
-            "UPDATE productos SET stock = stock - ? WHERE id = ?", (cantidad, id)
+        cur.execute(
+            "UPDATE dbo.productos SET stock = stock - ? WHERE id = ?", (cantidad, id)
         )
         bd.commit()
-        actualizado = bd.execute(consulta_producto + " WHERE p.id = ?", (id,)).fetchone()
-        return jsonify(dict(actualizado)), 200
+        cur.execute(consulta_producto + " WHERE p.id = ?", (id,))
+        actualizado = fila_a_dict(cur, cur.fetchone())
+        return jsonify(normalizar_producto(actualizado)), 200
 
     # ---------- resumen para el inicio ----------
     @app.get("/api/resumen")
     def resumen():
-        bd = obtener_bd()
-        total_productos = bd.execute("SELECT COUNT(*) FROM productos").fetchone()[0]
-        total_categorias = bd.execute("SELECT COUNT(*) FROM categorias").fetchone()[0]
-        valor = bd.execute("SELECT COALESCE(SUM(precio * stock), 0) FROM productos").fetchone()[0]
-        bajos = bd.execute(
+        cur = obtener_bd().cursor()
+        cur.execute("SELECT COUNT(*) FROM dbo.productos")
+        total_productos = cur.fetchone()[0]
+        cur.execute("SELECT COUNT(*) FROM dbo.categorias")
+        total_categorias = cur.fetchone()[0]
+        cur.execute("SELECT COALESCE(SUM(precio * stock), 0) FROM dbo.productos")
+        valor = float(cur.fetchone()[0])
+        cur.execute(
             consulta_producto + " WHERE p.stock <= 5 ORDER BY p.stock, p.nombre"
-        ).fetchall()
+        )
+        bajos = [normalizar_producto(f) for f in filas_a_dicts(cur, cur.fetchall())]
         return jsonify(
             {
                 "total_productos": total_productos,
                 "total_categorias": total_categorias,
                 "valor_inventario": valor,
-                "stock_bajo": [dict(f) for f in bajos],
+                "stock_bajo": bajos,
             }
         ), 200
 
