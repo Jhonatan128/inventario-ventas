@@ -1,0 +1,457 @@
+{
+  "info": {
+    "name": "Inventario de Ventas - Pruebas de API",
+    "description": "Coleccion de pruebas para la API REST. Ejecutar en orden con el Collection Runner.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Crear categoria (POST)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Codigo 201\", () => pm.response.to.have.status(201));",
+              "const cat = pm.response.json();",
+              "pm.test(\"Devuelve id y nombre\", () => {",
+              "  pm.expect(cat).to.have.property(\"id\");",
+              "  pm.expect(cat.nombre).to.eql(\"Accesorios Postman\");",
+              "});",
+              "pm.collectionVariables.set(\"categoria_id\", cat.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/categorias",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "categorias"
+          ]
+        },
+        "description": "Crea una categoria y guarda su id en una variable.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombre\": \"Accesorios Postman\",\n  \"descripcion\": \"Categoria creada desde Postman\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "2. Crear producto (POST)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Codigo 201\", () => pm.response.to.have.status(201));",
+              "const p = pm.response.json();",
+              "pm.test(\"El SKU queda en mayusculas\", () => pm.expect(p.sku).to.eql(\"ACC-100\"));",
+              "pm.test(\"Trae el nombre de la categoria\", () => pm.expect(p.categoria).to.eql(\"Accesorios Postman\"));",
+              "pm.collectionVariables.set(\"producto_id\", p.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/productos",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "productos"
+          ]
+        },
+        "description": "Crea un producto usando la categoria del paso anterior.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombre\": \"Cable HDMI 2m\",\n  \"sku\": \"acc-100\",\n  \"precio\": 25000,\n  \"stock\": 10,\n  \"descripcion\": \"Cable HDMI de 2 metros\",\n  \"categoria_id\": {{categoria_id}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "3. Listar productos (GET)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Codigo 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"La respuesta es una lista\", () => pm.expect(pm.response.json()).to.be.an(\"array\"));",
+              "pm.test(\"Encuentra el producto buscado\", () => pm.expect(pm.response.json().length).to.be.above(0));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/productos?q=HDMI",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "productos?q=HDMI"
+          ]
+        },
+        "description": "Busca productos por texto."
+      }
+    },
+    {
+      "name": "4. Ver un producto (GET)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Codigo 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Tiene los campos esperados\", () => {",
+              "  const p = pm.response.json();",
+              "  [\"id\", \"nombre\", \"sku\", \"precio\", \"stock\", \"categoria\"].forEach(c => pm.expect(p).to.have.property(c));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/productos/{{producto_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "productos",
+            "{{producto_id}}"
+          ]
+        },
+        "description": "Consulta el producto creado."
+      }
+    },
+    {
+      "name": "5. Actualizar producto (PUT)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Codigo 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"El precio cambio\", () => pm.expect(pm.response.json().precio).to.eql(28000));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/productos/{{producto_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "productos",
+            "{{producto_id}}"
+          ]
+        },
+        "description": "Cambia el precio y el stock.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombre\": \"Cable HDMI 2m\",\n  \"sku\": \"ACC-100\",\n  \"precio\": 28000,\n  \"stock\": 8,\n  \"descripcion\": \"Cable HDMI de 2 metros\",\n  \"categoria_id\": {{categoria_id}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "6. Registrar venta (POST)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Codigo 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"El stock bajo de 8 a 5\", () => pm.expect(pm.response.json().stock).to.eql(5));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/productos/{{producto_id}}/vender",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "productos",
+            "{{producto_id}}",
+            "vender"
+          ]
+        },
+        "description": "Descuenta unidades del stock.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"cantidad\": 3\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "7. Error: venta mayor al stock (400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Codigo 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Explica el error\", () => pm.expect(pm.response.json().error).to.include(\"stock\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/productos/{{producto_id}}/vender",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "productos",
+            "{{producto_id}}",
+            "vender"
+          ]
+        },
+        "description": "Prueba negativa: no se puede vender mas de lo que hay.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"cantidad\": 999\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "8. Error: producto inexistente (404)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Codigo 404\", () => pm.response.to.have.status(404));",
+              "pm.test(\"Devuelve un mensaje de error\", () => pm.expect(pm.response.json()).to.have.property(\"error\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/productos/99999",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "productos",
+            "99999"
+          ]
+        },
+        "description": "Prueba negativa: el producto no existe."
+      }
+    },
+    {
+      "name": "9. Error: datos invalidos (400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Codigo 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Lista los errores\", () => pm.expect(pm.response.json().detalles.length).to.be.above(0));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/productos",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "productos"
+          ]
+        },
+        "description": "Prueba negativa: validacion de campos.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombre\": \"\",\n  \"sku\": \"\",\n  \"precio\": -10,\n  \"categoria_id\": {{categoria_id}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "10. Eliminar producto (DELETE)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Codigo 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Mensaje de confirmacion\", () => pm.expect(pm.response.json().mensaje).to.include(\"eliminado\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/productos/{{producto_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "productos",
+            "{{producto_id}}"
+          ]
+        },
+        "description": "Elimina el producto de prueba."
+      }
+    },
+    {
+      "name": "11. Eliminar categoria (DELETE)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Codigo 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/categorias/{{categoria_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "categorias",
+            "{{categoria_id}}"
+          ]
+        },
+        "description": "Elimina la categoria de prueba (ya sin productos)."
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:5000"
+    },
+    {
+      "key": "categoria_id",
+      "value": ""
+    },
+    {
+      "key": "producto_id",
+      "value": ""
+    }
+  ]
+}
