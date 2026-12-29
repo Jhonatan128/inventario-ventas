@@ -1,4 +1,6 @@
 # Inventario de Ventas
+Enlace del video 
+https://www.youtube.com/watch?v=E-pBFJw8Rm8
 
 Sitio web full-stack para controlar el inventario de una tienda.
 Frontend en HTML, CSS y JavaScript. Backend en Python con Flask. Base de datos SQLite.
