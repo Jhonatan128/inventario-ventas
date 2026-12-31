@@ -1,41 +1,72 @@
-# Inventario de Ventas
-Enlace del video 
+\# Inventario de Ventas
+
+
+
+\## Enlace del video
+
 https://www.youtube.com/watch?v=E-pBFJw8Rm8
 
+
+
 Sitio web full-stack para controlar el inventario de una tienda.
-Frontend en HTML, CSS y JavaScript. Backend en Python con Flask. Base de datos SQLite.
 
-## Como ejecutarlo
+\- \*\*Frontend:\*\* HTML, CSS y JavaScript.
 
-1. Instalar las dependencias:
+\- \*\*Backend:\*\* Python con Flask.
 
-   pip install -r requirements.txt
+\- \*\*Base de datos:\*\* Microsoft SQL Server (`inventario\_db`).
 
-2. Encender el servidor:
 
-   cd backend
-   python app.py
 
-3. Abrir en el navegador: http://127.0.0.1:5000
+\## Requisitos
 
-La primera vez se crea la base de datos con datos de ejemplo (archivo seed.sql).
+\- Python 3.x
 
-## Pruebas
+\- Microsoft SQL Server (local o remoto) y SQL Server Management Studio (SSMS)
 
-Pruebas automaticas:
+\- ODBC Driver for SQL Server instalado en el equipo
 
-   python -m pytest tests -v
+\- Dependencias de Python (`requirements.txt`, incluye `pyodbc`)
 
-Peticiones de la coleccion (con el servidor encendido):
 
-   python tests/ejecutar_coleccion.py
 
-La coleccion para Postman esta en tests/inventario.postman_collection.json
-(Import en Postman y ejecutar con el Collection Runner).
+\## Configuracion de la base de datos (SQL Server)
 
-## Carpetas
+1\. Abrir \*\*SQL Server Management Studio (SSMS)\*\* y conectarse al servidor.
 
-- backend: servidor Flask, base de datos y validaciones
-- frontend: paginas, estilos y scripts
-- tests: pruebas de Pytest y coleccion de Postman
-- docs: informe, diagramas y capturas
+2\. Abrir y ejecutar el script `backend/database\_sqlserver.sql` (con \*\*F5\*\*). Esto crea la base de datos `inventario\_db`, las tablas (`categorias` y `productos`) con sus llaves (`PRIMARY KEY IDENTITY`, `UNIQUE`, `FOREIGN KEY`, `CHECK`) y los datos de ejemplo.
+
+3\. Si las tablas ya existen vacias y solo se desean cargar los datos de ejemplo, ejecutar `backend/seed\_sqlserver.sql`.
+
+
+
+\### Variables de conexion
+
+El archivo `backend/db.py` utiliza las siguientes variables de entorno (si no se definen, usa los valores por defecto):
+
+
+
+| Variable | Descripcion | Valor por defecto |
+
+| :--- | :--- | :--- |
+
+| `DB\_SERVER` | Servidor o instancia de SQL Server | `localhost` |
+
+| `DB\_NAME` | Nombre de la base de datos | `inventario\_db` |
+
+| `DB\_DRIVER` | Controlador ODBC instalado | `ODBC Driver 17 for SQL Server` |
+
+| `DB\_USER` | Usuario de SQL Server (si no usa autenticacion de Windows) | \*(opcional)\* |
+
+| `DB\_PASSWORD` | Contraseña de SQL Server | \*(opcional)\* |
+
+
+
+\## Como ejecutarlo
+
+Instalar las dependencias:
+
+```bash
+
+pip install -r requirements.txt
+
